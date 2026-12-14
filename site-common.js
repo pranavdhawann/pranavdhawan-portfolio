@@ -5,21 +5,14 @@ let goatReady = false;
 let goatAbandoned = false;
 
 function flushGoatQueue() {
-    if (goatReady) return;
-    if (!(window.goatcounter && typeof window.goatcounter.count === 'function')) return;
+    if (goatAbandoned || typeof window.goatcounter?.count !== 'function') return;
     goatReady = true;
     while (goatQueue.length > 0) window.goatcounter.count(goatQueue.shift());
 }
 
 function trackEvent(name) {
     if (goatAbandoned) return;
-    const payload = { path: name, title: name, event: true };
-    if (goatReady || (window.goatcounter && typeof window.goatcounter.count === 'function')) {
-        goatReady = true;
-        window.goatcounter.count(payload);
-        return;
-    }
-    goatQueue.push(payload);
+    goatQueue.push({ path: name, title: name, event: true });
     flushGoatQueue();
 }
 window.addEventListener('load', flushGoatQueue);
@@ -59,32 +52,34 @@ function syncThemeColorMeta(dark) {
 (() => {
     const mobileToggle = document.getElementById('mobileToggle');
     const navMenu = document.getElementById('navMenu');
+    if (!mobileToggle || !navMenu) return;
+
+    const navDrawerQuery = window.matchMedia('(max-width: 1100px)');
 
     function setMenuOpen(open) {
-        if (!navMenu || !mobileToggle) return;
         navMenu.classList.toggle('active', open);
         mobileToggle.classList.toggle('is-open', open);
         mobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
-    if (mobileToggle) {
-        mobileToggle.addEventListener('click', () => {
-            if (!navMenu) return;
-            const isOpen = navMenu.classList.contains('active');
-            setMenuOpen(!isOpen);
-        });
-    }
+    mobileToggle.addEventListener('click', () => {
+        const open = !navMenu.classList.contains('active');
+        setMenuOpen(open);
+        if (open) navMenu.querySelector('.nav-link')?.focus();
+    });
+    navDrawerQuery.addEventListener('change', () => setMenuOpen(false));
 
-    const navDrawerQuery = window.matchMedia('(max-width: 1024px)');
+    navMenu.addEventListener('click', (event) => {
+        if (navDrawerQuery.matches && event.target.closest('.nav-link')) setMenuOpen(false);
+    });
 
-    document.querySelectorAll('.nav-link').forEach(n => n.addEventListener('click', () => {
-        if (navDrawerQuery.matches && navMenu) {
+    navMenu.addEventListener('focusout', (event) => {
+        if (navDrawerQuery.matches && event.relatedTarget && event.relatedTarget !== mobileToggle && !navMenu.contains(event.relatedTarget)) {
             setMenuOpen(false);
         }
-    }));
+    });
 
     document.addEventListener('click', (e) => {
-        if (!mobileToggle || !navMenu) return;
         if (navDrawerQuery.matches && navMenu.classList.contains('active')) {
             if (!mobileToggle.contains(e.target) && !navMenu.contains(e.target)) {
                 setMenuOpen(false);
@@ -93,10 +88,11 @@ function syncThemeColorMeta(dark) {
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape' || !navMenu) return;
+        if (e.key !== 'Escape') return;
         if (navDrawerQuery.matches && navMenu.classList.contains('active')) {
+            e.preventDefault();
             setMenuOpen(false);
-            if (mobileToggle) mobileToggle.focus();
+            mobileToggle.focus();
         }
     });
 })();
@@ -116,11 +112,15 @@ function syncThemeColorMeta(dark) {
 
     toggle.addEventListener('click', () => {
         const dark = root.getAttribute('data-theme') === 'dark';
+        root.classList.add('switching-theme');
         if (dark) {
             root.removeAttribute('data-theme');
         } else {
             root.setAttribute('data-theme', 'dark');
         }
+        // Apply the new palette before restoring normal hover transitions.
+        void root.offsetWidth;
+        root.classList.remove('switching-theme');
         try { localStorage.setItem('theme', dark ? 'light' : 'dark'); } catch (e) { /* ignore */ }
         syncLabel();
         syncThemeColorMeta(!dark);

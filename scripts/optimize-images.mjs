@@ -4,9 +4,22 @@ import sharp from 'sharp';
 
 const EXCLUDED = new Set(['og-card.png']);
 
-async function convert(input, output, format) {
+// Use the same neutral gaze for the standalone portrait and the share card.
+export async function composePortrait(images) {
+  const pupil = await sharp(path.join(images, 'eye.png')).resize({ width: 33 }).png().toBuffer();
+  return sharp(path.join(images, 'photo.png'))
+    .composite([
+      { input: pupil, left: 191, top: 170 },
+      { input: pupil, left: 268, top: 170 },
+    ])
+    .png()
+    .toBuffer();
+}
+
+async function convert(input, output, format, maxWidth) {
   try {
     const image = sharp(input);
+    if (maxWidth) image.resize({ width: maxWidth, withoutEnlargement: true });
     if (format === 'avif') {
       await image.avif({ quality: 55, effort: 4 }).toFile(output);
     } else {
@@ -27,8 +40,9 @@ export async function optimizeImages(imagesDirectory) {
   await Promise.all(pngs.flatMap((fileName) => {
     const base = fileName.slice(0, -'.png'.length);
     const input = path.join(imagesDirectory, fileName);
+    const maxWidth = fileName === 'eye.png' ? 128 : undefined;
     return ['avif', 'webp'].map((format) => (
-      convert(input, path.join(imagesDirectory, `${base}.${format}`), format)
+      convert(input, path.join(imagesDirectory, `${base}.${format}`), format, maxWidth)
     ));
   }));
 }

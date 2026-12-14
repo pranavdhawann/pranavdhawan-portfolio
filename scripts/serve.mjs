@@ -59,8 +59,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (!filePath) {
-    res.writeHead(404, { 'content-type': 'text/plain' });
-    res.end('404 Not Found');
+    // Mirror Netlify: unknown paths get public/404.html with a 404 status.
+    const notFoundPage = path.join(root, '404.html');
+    try {
+      await stat(notFoundPage);
+      res.writeHead(404, { 'content-type': TYPES['.html'] });
+      if (req.method === 'HEAD') res.end();
+      else createReadStream(notFoundPage).pipe(res);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('404 Not Found');
+    }
     return;
   }
 

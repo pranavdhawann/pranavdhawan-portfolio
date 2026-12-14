@@ -7,34 +7,27 @@
     <atom:link href="https://pranavdhawan.com/blog/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Short lessons from Pranav Dhawan's AI and ML projects.</description>
     <language>en-us</language>
-    <lastBuildDate>Tue, 17 Nov 2026 00:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 12 Dec 2026 00:00:00 GMT</lastBuildDate>
     <item>
-      <title>Why my AI assistant&#39;s memory stays on my machine</title>
-      <link>https://pranavdhawan.com/blog/local-first-memory.html</link>
-      <guid isPermaLink="true">https://pranavdhawan.com/blog/local-first-memory.html</guid>
-      <pubDate>Tue, 17 Nov 2026 00:00:00 GMT</pubDate>
-      <description>Assistants hide the context they pick and scatter your history. Singularity keeps memory local, cited to the exact source, behind a redaction gate.</description>
-    </item>
-    <item>
-      <title>Recall first: picking a PII model that runs on-device</title>
+      <title>What recall tells us about PII detection</title>
       <link>https://pranavdhawan.com/blog/pii-detection.html</link>
       <guid isPermaLink="true">https://pranavdhawan.com/blog/pii-detection.html</guid>
       <pubDate>Tue, 27 Oct 2026 00:00:00 GMT</pubDate>
-      <description>Four transformers, 54 entity types, one held-out set. Why recall decided it, and how DeBERTa ended up running locally in under 100ms.</description>
+      <description>How a model can find 97.32% of labeled personal information and still miss a critical detail in a document.</description>
     </item>
     <item>
-      <title>When the simple model wins</title>
+      <title>Why the best forecasting model depended on the metric</title>
       <link>https://pranavdhawan.com/blog/multimodal-finding.html</link>
       <guid isPermaLink="true">https://pranavdhawan.com/blog/multimodal-finding.html</guid>
       <pubDate>Tue, 07 Jul 2026 00:00:00 GMT</pubDate>
-      <description>My thesis benchmarked 10+ models for stock forecasting. The surprise: a standalone LSTM stayed competitive with fused multimodal models.</description>
+      <description>Our price-only LSTM led on mean absolute error. A model that also read financial news led on root mean squared error.</description>
     </item>
     <item>
       <title>Why I split my legal RAG into two models</title>
       <link>https://pranavdhawan.com/blog/rag-hallucinations.html</link>
       <guid isPermaLink="true">https://pranavdhawan.com/blog/rag-hallucinations.html</guid>
       <pubDate>Tue, 30 Jun 2026 00:00:00 GMT</pubDate>
-      <description>About 3 in 10 generated outputs invented realistic-looking filing dates. Routing factual fields to extractive QA fixed it.</description>
+      <description>Why I routed summaries and filing dates to different models, and how extraction can still select the wrong date.</description>
     </item>
   </channel>
 </rss>

@@ -1,36 +1,35 @@
 # Pranav Dhawan
 
-> Personal portfolio of Pranav Dhawan — AI engineer, data scientist, and founder of SideQuest India. Builds production AI systems: workplace automation, document intelligence, RAG, NLP, and computer vision.
+> Pranav Dhawan is an AI Solutions Engineer in the Greater Chicago Area. He builds enterprise automation, document processing and retrieval systems.
 
 ## About
 
-- Founder, SideQuest India (July 2026 – present): a social platform for discovering plans and connecting through real-world experiences. First web experience reached 500+ users in its first 7 days.
-- AI Workplace Engineer Intern, American Chemical Society, Washington, DC (May 2026 – present): AI-orchestrated service-desk workflow across Microsoft Copilot, Ivanti, and SharePoint automating roughly 245 of 350 monthly tickets; onboarding/offboarding agent; AI governance framework.
-- Independent Contractor – AI, Siva Info LLC, New York, NY (June 2026 – present): edition-aware PDF-diff tooling; XML tagging pipeline taken from 32% to 99% completeness and accuracy across ~3,000 entries.
-- Machine Learning Engineer, Lumina Datamatics, Chennai, India (February 2024 – August 2024): YOLOv8 document intelligence pipeline on AWS SageMaker (10,000+ documents per day); hybrid RAG system for legal document search.
-- MS Data Science, George Washington University (August 2024 – May 2026, GPA 3.74/4.0). B.Tech Computer Science and Engineering, Manipal University Jaipur (August 2020 – May 2024, GPA 8.51/10.0).
-- Earlier internships: HCLTech (machine learning), EY (analytics).
+- AI Solutions Engineer, Etnyre International, Ltd., Naperville, IL (December 7, 2026 – present). Full-time hybrid role maintaining digital infrastructure, improving business processes and building AI agents for recurring tasks.
+- Independent Contractor – AI, Siva Info LLC, New York, NY (June 2026 – present, part-time). Built PDF comparison tools. Raised XML classification accuracy and tagging completeness from 32% to 99% across about 3,000 entries. Recorded runtimes fell by approximately 50%.
+- AI Workplace Engineer Intern, American Chemical Society, Washington, DC (May 2026 – December 4, 2026). Built a service desk workflow that autonomously resolved about 245 of 350 monthly tickets. Designed and implemented a Copilot Studio pilot, developed an equipment tracking agent and proposed an AI governance framework.
+- Machine Learning Engineer, Lumina Datamatics, Chennai, India (February 2024 – August 2024). Deployed a YOLOv8 pipeline on AWS SageMaker processing over 10,000 documents daily, with a 16% relative improvement in extraction accuracy.
+- Machine Learning Intern, HCLTech (July–September 2023). Developed 12+ behavioral and productivity KPIs and used clustering to identify high-productivity groups in data from over 500 employees.
+- Summer Intern, EY (May–July 2023). Built Power BI dashboards and automated ETL across five sources with Alteryx, reducing manual cleaning and improving reporting accuracy.
+- MS Data Science, George Washington University (August 2024 – May 2026, GPA 3.74/4.0). B.Tech Computer Science and Engineering, Manipal University Jaipur (May 2020 – May 2024, GPA 8.51/10), with a minor in Cybersecurity and Digital Forensics.
 
 ## Pages
 
 - [Portfolio](https://pranavdhawan.com/): experience, skills, featured projects, and contact details
 - [Blog](https://pranavdhawan.com/blog/): short posts on lessons from AI and ML projects
-- [Why my AI assistant's memory stays on my machine](https://pranavdhawan.com/blog/local-first-memory.html): the case for a local, cited, permission-gated memory layer
-- [Recall first: picking a PII model that runs on-device](https://pranavdhawan.com/blog/pii-detection.html): benchmarking four transformers across 54 PII entity types
-- [Why I split my legal RAG into two models](https://pranavdhawan.com/blog/rag-hallucinations.html): routing factual fields to extractive QA to stop hallucinated dates
-- [When the simple model wins](https://pranavdhawan.com/blog/multimodal-finding.html): a multimodal equity-forecasting benchmark where a standalone LSTM stayed competitive
+- [What recall tells us about PII detection](https://pranavdhawan.com/blog/pii-detection.html): interpreting recall and missed identifiers in document redaction
+- [Why I split my legal RAG into two models](https://pranavdhawan.com/blog/rag-hallucinations.html): routing factual fields to extractive QA to ground answers in retrieved text
+- [Why the best forecasting model depended on the metric](https://pranavdhawan.com/blog/multimodal-finding.html): a GWU team capstone comparing price-only and price-and-news models
 - [Blog RSS feed](https://pranavdhawan.com/blog/feed.xml)
 - [Resume (PDF)](https://pranavdhawan.com/Pranav_Dhawan_Resume.pdf)
 
 ## Projects
 
-- [Singularity](https://github.com/pranavdhawann/singularity): local-first memory and permission layer for AI assistants (TypeScript, RAG, SQLite FTS5, Ollama)
-- [Edge-Based PII Detection & Censoring System](https://github.com/pranavdhawann/Final-Project-Group4): 98.1% F1 across 54 PII entity types with DeBERTa served via ONNX
-- [Multimodal Techniques for Equity Forecasting](https://github.com/pranavdhawann/spring-2026-group4): benchmark of 10+ architectures on FinMultiTime
-- [Stock Screen](https://github.com/pranavdhawann/stock-screen): real-time AI-powered market research terminal (archived)
+- [PII Detection and Redaction](https://github.com/pranavdhawann/Final-Project-Group4) — Fine-tuned DeBERTa v3 and built a Streamlit demo. The saved evaluation reported 96.98% F1 and 97.32% recall across 9,571 examples. The original evaluation split is unverified.
+- [Legal Document Search with Extractive QA](https://pranavdhawan.com/blog/rag-hallucinations.html) — Built a hybrid retrieval system at Lumina Datamatics that reduced retrieval time from minutes to under five seconds.
+- [Multimodal Techniques for Equity Forecasting](https://github.com/pranavdhawann/spring-2026-group4) — Selected and prepared FinMultiTime data and developed the price-only LSTM for an 11-model GWU capstone. The team’s results table lists the lowest MAE for the LSTM (0.02939) and lowest RMSE for a price-and-news model (0.03160). Evaluation conditions across runs remain unverified.
 
 ## Contact
 
-- Email: pranavdhawan99@gmail.com
+- Email: dhawanpranav02@gmail.com
 - GitHub: https://github.com/pranavdhawann
 - LinkedIn: https://linkedin.com/in/pranavvdhawann

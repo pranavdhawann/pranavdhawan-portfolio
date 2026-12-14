@@ -33,6 +33,17 @@ for = "/images/og-card.png"
 Cross-Origin-Resource-Policy = "cross-origin"
 
 [[headers]]
+for = "/images/portrait.png"
+[headers.values]
+Cross-Origin-Resource-Policy = "cross-origin"
+
+[[headers]]
 for = "/blog/feed.xml"
 [headers.values]
 Cross-Origin-Resource-Policy = "cross-origin"
+
+# The Singularity post was retired; send old links to the blog index.
+[[redirects]]
+from = "/blog/local-first-memory.html"
+to = "/blog/"
+status = 301

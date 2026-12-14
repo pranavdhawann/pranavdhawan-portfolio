@@ -42,10 +42,12 @@ test('CI checks high-severity dependency advisories and every public HTML page',
   assert.match(workflow, /--exclude https:\/\/www\.goatcounter\.com/);
 });
 
-test('CI runs the complete project verification and production build', async () => {
+test('CI builds once as part of complete project verification', async () => {
   const workflow = await readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
   assert.match(workflow, /run: npm run check/);
-  assert.match(workflow, /run: npm run build/);
+  assert.doesNotMatch(workflow, /run: npm run build/);
+  const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.match(scripts.check, /^npm run build &&/);
 });
 
 test('crawl controls list every public page', async () => {

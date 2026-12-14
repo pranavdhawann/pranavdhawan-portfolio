@@ -16,46 +16,9 @@ if (!('IntersectionObserver' in window)) {
     };
 }
 
-function createSvgIcon(symbolId, className = 'icon') {
-    const icon = document.createElementNS(SVG_NS, 'svg');
-    icon.setAttribute('class', className);
-    icon.setAttribute('aria-hidden', 'true');
-    icon.setAttribute('focusable', 'false');
-    const use = document.createElementNS(SVG_NS, 'use');
-    use.setAttribute('href', `#${symbolId}`);
-    icon.appendChild(use);
-    return icon;
-}
-
-(function injectHeroDecorations() {
-    const hero = document.getElementById('home');
-    if (!hero) return;
-    if (prefersReducedMotion.matches) return;
-    if (window.matchMedia('(max-width: 768px)').matches) return;
-
-    const particles = document.createElement('div');
-    particles.className = 'particles-container';
-    particles.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < 10; i++) {
-        particles.appendChild(document.createElement('div')).className = 'particle';
-    }
-
-    const rockets = document.createElement('div');
-    rockets.className = 'hero-rockets';
-    rockets.setAttribute('aria-hidden', 'true');
-    for (let i = 1; i <= 3; i++) {
-        const r = document.createElement('div');
-        r.className = `rocket rocket-${i}`;
-        r.appendChild(createSvgIcon('icon-rocket', 'icon rocket-icon'));
-        rockets.appendChild(r);
-    }
-
-    hero.prepend(rockets);
-    hero.prepend(particles);
-})();
-
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     anchor.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const href = this.getAttribute('href');
         let target = null;
         try {
@@ -90,6 +53,7 @@ if (backToTopButton) {
     window.addEventListener('scroll', toggleBackToTop, { passive: true });
 
     backToTopButton.addEventListener('click', () => {
+        document.getElementById('home')?.focus({ preventScroll: true });
         window.scrollTo({
             top: 0,
             behavior: prefersReducedMotion.matches ? 'auto' : 'smooth'
@@ -97,9 +61,11 @@ if (backToTopButton) {
     });
 }
 
-const sections = Array.from(document.querySelectorAll('section'));
+const sections = Array.from(document.querySelectorAll('main > section[id]')).reverse();
 const navLinks = document.querySelectorAll('.nav-link');
-const sectionRatios = new Map();
+const navbar = document.getElementById('navbar');
+let currentSection;
+let sectionFrame = null;
 
 const setActiveLink = (id) => {
     navLinks.forEach(link => {
@@ -113,27 +79,24 @@ const setActiveLink = (id) => {
     });
 };
 
-const sectionObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-        sectionRatios.set(entry.target, entry.isIntersecting ? entry.intersectionRatio : 0);
-    });
+const syncActiveSection = () => {
+    sectionFrame = null;
+    const navEdge = (navbar?.offsetHeight ?? 0) + 8;
+    const atBottom = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+    const section = atBottom ? sections[0] : sections.find((item) => item.getBoundingClientRect().top <= navEdge);
+    if (!section || section.id === currentSection) return;
+    currentSection = section.id;
+    setActiveLink(currentSection);
+};
 
-    let bestId = null;
-    let bestRatio = 0;
-    sectionRatios.forEach((ratio, el) => {
-        if (ratio > bestRatio) {
-            bestRatio = ratio;
-            bestId = el.getAttribute('id');
-        }
-    });
+const scheduleActiveSection = () => {
+    if (sectionFrame === null) sectionFrame = requestAnimationFrame(syncActiveSection);
+};
 
-    if (bestId) setActiveLink(bestId);
-}, {
-    threshold: [0, 0.1, 0.25, 0.5, 0.75, 1],
-    rootMargin: '-80px 0px -40% 0px'
-});
-
-sections.forEach(section => sectionObserver.observe(section));
+syncActiveSection();
+window.addEventListener('scroll', scheduleActiveSection, { passive: true });
+window.addEventListener('resize', scheduleActiveSection, { passive: true });
+window.addEventListener('load', scheduleActiveSection, { once: true });
 
 const scrollObserver = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
@@ -225,16 +188,11 @@ if (heroTitle && heroSection) {
         }
     ];
 
-    const ORBIT_PERIOD_SECONDS = 8.5;
-    const ORBIT_INTENSITY = 0.58;
-    const ORBIT_BREATH = 0.06;
-    const pointerTypeQuery = window.matchMedia('(pointer: coarse)');
-    const hoverQuery = window.matchMedia('(hover: none)');
     let ready = false;
 
     function setup() {
         if (ready) return;
-        if (!(base.naturalWidth > 0 && eyeL.naturalWidth > 0)) return;
+        if (![base, eyeL, eyeR].every(img => img.complete && img.naturalWidth > 0)) return;
         ready = true;
 
         const W = base.naturalWidth;
@@ -244,8 +202,6 @@ if (heroTitle && heroSection) {
         let pointerListening = false;
         let pointerFrame = 0;
         let latestPointerPosition = null;
-        let orbitFrame = 0;
-        let activeMode = null;
         let avatarVisible = true;
 
         for (const eye of eyes) {
@@ -260,6 +216,7 @@ if (heroTitle && heroSection) {
             eye.el.style.left = ((eye.cx + (eye.offsetX || 0) - targetW / 2) / W * 100) + '%';
             eye.el.style.top = ((eye.cy - targetH / 2) / H * 100) + '%';
         }
+        wrapper.classList.add('eyes-ready');
 
         function setEyeTransform(eye, moveX, moveY, rect) {
             const dispX = (moveX / W) * rect.width;
@@ -276,15 +233,7 @@ if (heroTitle && heroSection) {
             );
         }
 
-        function resetEyes() {
-            eyes.forEach((eye) => {
-                eye.el.style.transform = 'translate(0px, 0px)';
-            });
-        }
-
         function updatePointer(clientX, clientY) {
-            if (activeMode !== 'pointer') return;
-
             const rect = wrapper.getBoundingClientRect();
             if (!rect.width || !rect.height) return;
 
@@ -320,117 +269,37 @@ if (heroTitle && heroSection) {
             });
         }
 
-        function stepOrbit(now) {
-            if (activeMode !== 'orbit') return;
-
-            const rect = wrapper.getBoundingClientRect();
-            if (rect.width && rect.height) {
-                const t = now / 1000;
-                const phase = (t / ORBIT_PERIOD_SECONDS) * Math.PI * 2;
-                const angle = ((Math.sin(phase - Math.PI / 2 + 0.1 * Math.sin(t * 0.45)) + 1) / 2) * Math.PI;
-                const dirX = Math.cos(angle);
-                const dirY = Math.sin(angle);
-                const intensity = ORBIT_INTENSITY + ORBIT_BREATH * Math.sin(t * 0.75);
-
-                for (const eye of eyes) {
-                    const maxR = getDirectionalRadius(eye, dirX, dirY);
-                    setEyeTransform(eye, dirX * maxR * intensity, dirY * maxR * intensity, rect);
-                }
+        function syncPointer() {
+            const shouldListen = avatarVisible && finePointerQuery.matches && !prefersReducedMotion.matches;
+            if (shouldListen === pointerListening) return;
+            pointerListening = shouldListen;
+            if (shouldListen) {
+                document.addEventListener('mousemove', onPointerMove);
+                return;
             }
-
-            orbitFrame = window.requestAnimationFrame(stepOrbit);
-        }
-
-        function stopPointerMode() {
-            if (!pointerListening) return;
             document.removeEventListener('mousemove', onPointerMove);
-            pointerListening = false;
             latestPointerPosition = null;
             if (pointerFrame) window.cancelAnimationFrame(pointerFrame);
             pointerFrame = 0;
-        }
-
-        function stopOrbitMode() {
-            if (!orbitFrame) return;
-            window.cancelAnimationFrame(orbitFrame);
-            orbitFrame = 0;
-        }
-
-        function startPointerMode() {
-            stopOrbitMode();
-            wrapper.classList.remove('is-auto-orbit');
-
-            if (!pointerListening) {
-                document.addEventListener('mousemove', onPointerMove);
-                pointerListening = true;
-            }
-
-            activeMode = 'pointer';
-            resetEyes();
-        }
-
-        function startOrbitMode() {
-            stopPointerMode();
-            stopOrbitMode();
-            wrapper.classList.add('is-auto-orbit');
-            activeMode = 'orbit';
-            orbitFrame = window.requestAnimationFrame(stepOrbit);
-        }
-
-        function shouldUseOrbitMode() {
-            return (
-                pointerTypeQuery.matches ||
-                hoverQuery.matches ||
-                'ontouchstart' in window ||
-                navigator.maxTouchPoints > 0
-            );
-        }
-
-        function syncMode() {
-            if (prefersReducedMotion.matches) {
-                stopPointerMode();
-                stopOrbitMode();
-                wrapper.classList.remove('is-auto-orbit');
-                activeMode = 'static';
-                resetEyes();
-                return;
-            }
-
-            if (shouldUseOrbitMode()) {
-                if (!avatarVisible) {
-                    stopOrbitMode();
-                    activeMode = 'orbit-paused';
-                    return;
-                }
-                if (activeMode !== 'orbit') startOrbitMode();
-                return;
-            }
-
-            if (activeMode !== 'pointer') startPointerMode();
+            eyes.forEach((eye) => { eye.el.style.transform = ''; });
         }
 
         new IntersectionObserver((entries) => {
             entries.forEach((entry) => { avatarVisible = entry.isIntersecting; });
-            syncMode();
+            syncPointer();
         }, { threshold: 0 }).observe(wrapper);
 
-        syncMode();
-        window.addEventListener('resize', syncMode, { passive: true });
-
-        [pointerTypeQuery, hoverQuery, prefersReducedMotion].forEach((query) => {
-            query.addEventListener('change', syncMode);
+        syncPointer();
+        [finePointerQuery, prefersReducedMotion].forEach((query) => {
+            query.addEventListener('change', syncPointer);
         });
     }
 
-    const hidePupils = () => eyes.forEach((eye) => { eye.el.style.display = 'none'; });
-    base.addEventListener('error', hidePupils, { once: true });
-    eyeL.addEventListener('error', hidePupils, { once: true });
-    eyeR.addEventListener('error', hidePupils, { once: true });
-    if (!base.complete) base.addEventListener('load', setup, { once: true });
-    if (!eyeL.complete) eyeL.addEventListener('load', setup, { once: true });
-    const failedEarly = [base, eyeL, eyeR].some((img) => img.complete && img.naturalWidth === 0);
-    if (failedEarly) hidePupils();
-    else if (base.complete && eyeL.complete) setup();
+    for (const img of [base, eyeL, eyeR]) {
+        img.addEventListener('error', () => wrapper.classList.remove('eyes-ready'));
+        if (!img.complete) img.addEventListener('load', setup, { once: true });
+    }
+    setup();
 })();
 
 (() => {
@@ -455,7 +324,7 @@ if (heroTitle && heroSection) {
         { id: 'sns',     label: 'Seaborn',      group: 'mllib' },
         { id: 'pt',      label: 'PyTorch',      group: 'mllib' },
         { id: 'tf',      label: 'TensorFlow',   group: 'mllib' },
-        { id: 'hf',      label: 'HuggingFace',  group: 'mllib' },
+        { id: 'hf',      label: 'Hugging Face', group: 'mllib' },
         { id: 'sql',     label: 'SQL',          group: 'cloud' },
         { id: 'aws',     label: 'AWS',          group: 'cloud' },
         { id: 'gcp',     label: 'GCP',          group: 'cloud' },
@@ -526,7 +395,6 @@ if (heroTitle && heroSection) {
         g.appendChild(c);
         const t = document.createElementNS(SVG_NS, 'text');
         t.setAttribute('class', 'node-label');
-        t.setAttribute('font-size', 13);
         t.setAttribute('dy', '0.35em');
         t.textContent = n.label;
         g.appendChild(t);
@@ -563,7 +431,7 @@ if (heroTitle && heroSection) {
         st: [650, 540],
         n8n: [1000, 210],
         agentai: [990, 350],
-        lc: [910, 500],
+        lc: [935, 515],
         crew: [760, 600],
     };
 
@@ -574,20 +442,20 @@ if (heroTitle && heroSection) {
         numpy: [350, 180],
         sklearn: [445, 285],
         mpl: [205, 520],
-        sns: [320, 555],
-        pt: [385, 555],
-        tf: [455, 675],
-        hf: [385, 790],
+        sns: [315, 598],
+        pt: [425, 552],
+        tf: [478, 682],
+        hf: [375, 800],
         sql: [220, 675],
         aws: [75, 215],
         gcp: [150, 90],
         pbi: [80, 510],
         tab: [90, 875],
-        st: [210, 805],
+        st: [190, 790],
         n8n: [470, 105],
         agentai: [460, 425],
-        lc: [315, 905],
-        crew: [465, 905],
+        lc: [255, 905],
+        crew: [460, 910],
     };
 
     function applyCoordinates(layoutMap, W, H) {
@@ -617,6 +485,11 @@ if (heroTitle && heroSection) {
         const W = narrow ? 560 : 1100;
         const H = narrow ? 980 : 690;
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        // The narrow viewBox is scaled to the screen width, so pick the label size
+        // in viewBox units that renders at roughly 12px on phones.
+        const scale = (svg.getBoundingClientRect().width || W) / W;
+        const labelSize = Math.min(21, Math.max(13, Math.round(12 / scale)));
+        nodes.forEach(n => n.text.setAttribute('font-size', labelSize));
         measureRadii();
         applyCoordinates(narrow ? narrowLayout : desktopLayout, W, H);
         render();
@@ -667,16 +540,9 @@ if (heroTitle && heroSection) {
     }
 
     let resizeTimer;
-    let lastNarrow = window.matchMedia('(max-width: 768px)').matches;
     window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => {
-            const narrow = window.matchMedia('(max-width: 768px)').matches;
-            if (narrow !== lastNarrow) {
-                lastNarrow = narrow;
-                layout();
-            }
-        }, 150);
+        resizeTimer = setTimeout(layout, 150);
     }, { passive: true });
 
     };
@@ -697,6 +563,7 @@ if (heroTitle && heroSection) {
         form.hidden = true;
         return;
     }
+    form.hidden = false;
 
     const log = document.getElementById('chatLog');
     const input = document.getElementById('chatInput');
@@ -705,13 +572,13 @@ if (heroTitle && heroSection) {
     const announcer = document.getElementById('chatAnnounce');
     const footer = document.querySelector('.footer');
     const root = document.documentElement;
-    const history = [];
-    const HISTORY_LIMIT = 6;
+    let previousTopic;
     let pending = false;
     let suppressOpen = false;
     let positionFrame = null;
 
     let restingOffset = 20;
+    let currentOffset;
     const readRestingOffset = () => {
         restingOffset = Number.parseFloat(
             getComputedStyle(root).getPropertyValue('--chat-resting-bottom')
@@ -725,9 +592,10 @@ if (heroTitle && heroSection) {
         const footerClearance = 12;
         const footerTop = footer.getBoundingClientRect().top;
         const liftedOffset = window.innerHeight - footerTop + footerClearance;
-        const nextOffset = Math.max(restingOffset, liftedOffset);
-
-        root.style.setProperty('--chat-bottom-offset', `${Math.ceil(nextOffset)}px`);
+        const nextOffset = Math.ceil(Math.max(restingOffset, liftedOffset));
+        if (nextOffset === currentOffset) return;
+        currentOffset = nextOffset;
+        root.style.setProperty('--chat-bottom-offset', `${nextOffset}px`);
     };
 
     const scheduleFooterOffset = () => {
@@ -741,6 +609,24 @@ if (heroTitle && heroSection) {
 
     updateFooterOffset();
     window.addEventListener('scroll', scheduleFooterOffset, { passive: true });
+
+    // On phones the floating buttons sit over the reading column, so they
+    // tuck away while the visitor scrolls down and return on any scroll up.
+    const phone = window.matchMedia('(max-width: 768px)');
+    const TUCK_AFTER = 240;
+    const DIRECTION_THRESHOLD = 12;
+    let lastScrollY = window.scrollY;
+    const updateTuck = () => {
+        const y = window.scrollY;
+        const delta = y - lastScrollY;
+        if (Math.abs(delta) < DIRECTION_THRESHOLD) return;
+        lastScrollY = y;
+        const nearBottom = y + window.innerHeight >= root.scrollHeight - 80;
+        const tuck = phone.matches && !panel.open && delta > 0 && y > TUCK_AFTER && !nearBottom;
+        root.classList.toggle('chat-tucked', tuck);
+    };
+    window.addEventListener('scroll', updateTuck, { passive: true });
+    phone.addEventListener('change', () => root.classList.remove('chat-tucked'));
     window.addEventListener('resize', () => {
         readRestingOffset();
         scheduleFooterOffset();
@@ -755,8 +641,9 @@ if (heroTitle && heroSection) {
         }
         log.appendChild(message);
         log.scrollTop = log.scrollHeight;
-        if (variant === 'bot' && !panel.open && announcer) {
-            announcer.textContent = text;
+        if (variant === 'bot') {
+            if (panel.open) message.scrollIntoView({ block: 'nearest' });
+            else if (announcer) announcer.textContent = text;
         }
         return message;
     };
@@ -767,6 +654,8 @@ if (heroTitle && heroSection) {
         if (suppressOpen || panel.open) return;
         lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         panel.show();
+        root.classList.remove('chat-tucked');
+        form.classList.add('is-open');
         input?.focus();
     };
 
@@ -791,14 +680,14 @@ if (heroTitle && heroSection) {
 
     form.addEventListener('click', (event) => {
         if (event.target instanceof Element && event.target.closest('.chat-send')) return;
-        form.classList.add('is-open');
         input?.focus();
+        openPanel();
     });
 
     closeButton?.addEventListener('click', () => closePanel());
 
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && panel.open) {
+        if (!event.defaultPrevented && event.key === 'Escape' && panel.open) {
             closePanel();
         }
     });
@@ -810,6 +699,58 @@ if (heroTitle && heroSection) {
             closePanel(false);
         }
     });
+
+    let citedTarget = null;
+    let citedTimer = null;
+
+    const showCitation = (target) => {
+        closePanel(false);
+        revealTarget(target);
+        const hash = '#' + target.id;
+        if (location.hash !== hash) window.history.pushState(null, '', hash);
+        const navHeight = navbar ? navbar.offsetHeight : 0;
+        window.scrollTo({
+            top: target.getBoundingClientRect().top + window.scrollY - navHeight - 16,
+            behavior: prefersReducedMotion.matches ? 'auto' : 'smooth'
+        });
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+        citedTarget?.classList.remove('is-cited');
+        clearTimeout(citedTimer);
+        target.classList.add('is-cited');
+        citedTarget = target;
+        citedTimer = setTimeout(() => target.classList.remove('is-cited'), 2400);
+    };
+
+    const appendSources = (message, sources) => {
+        if (!Array.isArray(sources)) return;
+        const links = sources
+            .filter((source) => source && typeof source.id === 'string' && typeof source.label === 'string')
+            .map((source) => ({ ...source, target: document.getElementById(source.id) }))
+            .filter((source) => source.target);
+        if (links.length === 0) return;
+
+        const list = document.createElement('p');
+        list.className = 'chat-sources';
+        const lead = document.createElement('span');
+        lead.className = 'chat-sources-label';
+        lead.textContent = 'On this page';
+        list.appendChild(lead);
+        links.forEach(({ id, label, target }) => {
+            const link = document.createElement('a');
+            link.className = 'chat-source';
+            link.href = `#${id}`;
+            link.textContent = label;
+            link.addEventListener('click', (event) => {
+                if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                showCitation(target);
+            });
+            list.appendChild(link);
+        });
+        message.appendChild(list);
+        log.scrollTop = log.scrollHeight;
+    };
 
     const sendButton = form.querySelector('.chat-send');
 
@@ -828,7 +769,7 @@ if (heroTitle && heroSection) {
         }
         if (suggestions) suggestions.hidden = true;
         appendMessage(question, 'user');
-        trackEvent('chat-question');
+        if (typeof trackEvent === 'function') trackEvent('chat-question');
         if (input) input.value = '';
         const typing = appendMessage('•••', 'typing');
         let serverMessage = '';
@@ -837,18 +778,19 @@ if (heroTitle && heroSection) {
             const response = await fetch('/.netlify/functions/ask', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ question, history: history.slice(-HISTORY_LIMIT) })
+                body: JSON.stringify({ question, previousTopic })
             });
             const data = await response.json().catch(() => ({}));
             typing.remove();
-            if (!response.ok || !data.answer) {
-                if (typeof data.error === 'string') {
+            if (!response.ok || typeof data?.answer !== 'string' || !data.answer.trim()) {
+                if (typeof data?.error === 'string') {
                     serverMessage = data.error;
                 }
                 throw new Error('Request failed');
             }
-            appendMessage(data.answer, 'bot');
-            history.push({ role: 'user', content: question }, { role: 'assistant', content: data.answer });
+            const answerMessage = appendMessage(data.answer, 'bot');
+            appendSources(answerMessage, data.sources);
+            previousTopic = data.sources?.length === 1 ? data.sources[0].id : undefined;
         } catch {
             typing.remove();
             appendMessage(serverMessage || 'Something went wrong — try again in a moment, or reach me through the contact section below.', 'bot');
@@ -874,6 +816,7 @@ if (heroTitle && heroSection) {
     const toggle = document.getElementById('timelineToggle');
     const extra = document.getElementById('timelineExtra');
     if (!toggle || !extra) return;
+    extra.hidden = true;
 
     toggle.addEventListener('click', () => {
         const isHidden = extra.hasAttribute('hidden');
@@ -886,46 +829,37 @@ if (heroTitle && heroSection) {
             toggle.textContent = 'Show earlier roles & education';
             toggle.setAttribute('aria-expanded', 'false');
         }
+        scheduleActiveSection();
     });
 })();
 
 (() => {
-    const copyButton = document.querySelector('.contact-copy');
-    const copyStatus = document.getElementById('copyStatus');
-    if (copyButton) {
-        const restingLabel = copyButton.textContent;
-        let resetTimer = 0;
-        copyButton.addEventListener('click', async () => {
-            const email = copyButton.dataset.copy || '';
-            let copied = false;
-            try {
-                await navigator.clipboard.writeText(email);
-                copied = true;
-            } catch (e) { /* fall through to the legacy path */ }
-            if (!copied) {
-                try {
-                    const helper = document.createElement('textarea');
-                    helper.value = email;
-                    helper.setAttribute('readonly', '');
-                    helper.style.position = 'fixed';
-                    helper.style.opacity = '0';
-                    document.body.appendChild(helper);
-                    helper.select();
-                    copied = document.execCommand('copy');
-                    helper.remove();
-                } catch (e) { /* give up quietly below */ }
-            }
-            if (!copied) return;
-            copyButton.textContent = 'Copied';
-            copyButton.classList.add('is-copied');
-            if (copyStatus) copyStatus.textContent = 'Email address copied to clipboard.';
-            trackEvent('email-copy');
-            clearTimeout(resetTimer);
-            resetTimer = setTimeout(() => {
-                copyButton.textContent = restingLabel;
-                copyButton.classList.remove('is-copied');
-                if (copyStatus) copyStatus.textContent = '';
-            }, 1600);
-        });
-    }
+    const revealFragment = () => {
+        const target = document.getElementById(location.hash.slice(1));
+        if (!target || !target.closest('#timelineExtra, details')) return;
+        revealTarget(target);
+        target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+    window.addEventListener('hashchange', revealFragment);
+    revealFragment();
+})();
+
+function revealTarget(target) {
+    if (target.closest('#timelineExtra[hidden]')) document.getElementById('timelineToggle')?.click();
+    const details = target.closest('details');
+    if (details) details.open = true;
+}
+
+(() => {
+    const toggle = document.getElementById('redactToggle');
+    if (!toggle) return;
+    const root = document.documentElement;
+
+    toggle.addEventListener('click', () => {
+        const redacted = !root.classList.contains('redacted');
+        root.classList.toggle('redacted', redacted);
+        toggle.setAttribute('aria-pressed', redacted ? 'true' : 'false');
+        toggle.textContent = redacted ? 'Restore this page' : 'Redact this page';
+        if (redacted && typeof trackEvent === 'function') trackEvent('redact-page');
+    });
 })();

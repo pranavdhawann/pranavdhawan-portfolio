@@ -40,8 +40,9 @@ export default async function handler(request) {
   } catch {
     report = null;
   }
-  const legacy = report?.['csp-report'];
-  const modern = report?.type === 'csp-violation' ? report.body : null;
+  const first = Array.isArray(report) ? report[0] : report;
+  const legacy = first?.['csp-report'];
+  const modern = first?.type === 'csp-violation' ? first.body : null;
   const directive = legacy?.['violated-directive'] || modern?.effectiveDirective || modern?.violatedDirective;
   if (directive) {
     console.warn('CSP violation', {

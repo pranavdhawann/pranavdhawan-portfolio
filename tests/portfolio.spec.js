@@ -39,6 +39,32 @@ async function expandTimeline(page) {
   await expect(page.locator('#timelineExtra')).toBeVisible();
 }
 
+test('distribution excludes obsolete content, screenshots and document links', () => {
+  const files = fs.readdirSync(rootDir, { recursive: true })
+    .filter(name => fs.statSync(path.join(rootDir, name)).isFile())
+    .map(name => name.replaceAll(path.sep, '/'));
+  const resume = 'Pranav_Dhawan_Resume.pdf';
+  expect(files.filter(name => /\.(pdf|docx?|pptx?|zip)$/i.test(name))).toEqual([resume]);
+  expect(fs.readFileSync(path.join(rootDir, resume)).equals(fs.readFileSync(path.join(rootDir, '..', resume)))).toBe(true);
+  const excluded = /sidequest|stock[ -]?screen|autoreel|singularity|local-first-memory|98\.1%|sub-100\s*ms|published paper|pranavdhawan99/i;
+  for (const name of files) {
+    expect(name).not.toMatch(excluded);
+    if (name.startsWith('images/')) {
+      expect(name).toMatch(/^images\/(?:(?:portrait|photo|eye)\.(?:png|avif|webp)|og-card\.png)$/);
+    }
+    if (!/\.(html|xml|txt|js|css|svg)$/.test(name)) continue;
+    const content = fs.readFileSync(path.join(rootDir, name), 'utf8');
+    expect(content, name).not.toMatch(excluded);
+    expect(content.replaceAll(resume, ''), name).not.toMatch(/\.(?:pdf|docx?|pptx?)\b/i);
+    if (name.endsWith('.html')) {
+      for (const [, raw] of content.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+        expect(JSON.parse(raw)['@context']).toBe('https://schema.org');
+      }
+      if (name !== '404.html') expect(content).toMatch(/og-card\.png\?v=[a-f0-9]{12}/);
+    }
+  }
+});
+
 test('desktop page loads nav and renders skills graph', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 500 });
   await openPortfolio(page);
@@ -62,63 +88,34 @@ test('test harness serves the page over HTTP with configured security headers', 
   expect(response.headers()['x-content-type-options']).toBe('nosniff');
 });
 
-test('every project card links to a live, non-archived repository', async ({ page }) => {
+test('every project card links to public code or a published write-up', async ({ page, request }) => {
   await openPortfolio(page);
 
   const expected = [
-    ['Stock Screen', 'https://github.com/pranavdhawann/stock-screen'],
-    ['Multimodal Techniques for Equity Forecasting', 'https://github.com/pranavdhawann/spring-2026-group4'],
-    ['Edge-Based PII Detection & Censoring System', 'https://github.com/pranavdhawann/Final-Project-Group4'],
-    ['Singularity — Local-First Memory for AI Assistants', 'https://github.com/pranavdhawann/singularity'],
+    ['Multimodal Techniques for Equity Forecasting', 'Forecasting code', 'https://github.com/pranavdhawann/spring-2026-group4'],
+    ['Multimodal Techniques for Equity Forecasting', 'Forecasting write-up', 'blog/multimodal-finding.html'],
+    ['PII Detection and Redaction', 'PII detection code', 'https://github.com/pranavdhawann/Final-Project-Group4'],
+    ['PII Detection and Redaction', 'PII detection write-up', 'blog/pii-detection.html'],
+    ['Legal Document Search with Extractive QA', 'Legal RAG write-up', 'blog/rag-hallucinations.html'],
   ];
 
-  for (const [projectName, href] of expected) {
+  await expect(page.locator('.project-card')).toHaveCount(3);
+  await expect(page.locator('#projects')).not.toContainText('Singularity');
+
+  for (const [projectName, name, href] of expected) {
     const card = page.locator('.project-card').filter({ hasText: projectName });
-    await expect(card.getByRole('link', { name: 'Code' })).toHaveAttribute('href', href);
+    await expect(card.getByRole('link', { name })).toHaveAttribute('href', href);
+    if (href.startsWith('blog/')) expect((await request.get(new URL(href, pageUrl).href)).ok()).toBe(true);
   }
 });
 
-test('project cards render named screenshots inside the existing image frames', async ({ page }) => {
+test('featured results are backed by visible project descriptions', async ({ page }) => {
   await openPortfolio(page);
-
-  const expectedImages = [
-    ['Stock Screen', 'images/stockscreen.png'],
-    ['Multimodal Techniques for Equity Forecasting', 'images/multimodal.png'],
-    ['Edge-Based PII Detection & Censoring System', 'images/pii.png'],
-    ['Singularity — Local-First Memory for AI Assistants', 'images/singularity.png']
-  ];
-
-  for (const [projectName, imagePath] of expectedImages) {
-    const card = page.locator('.project-card').filter({ hasText: projectName });
-    const frame = card.locator('.project-image');
-    const image = frame.locator('img.project-photo');
-
-    await expect(image).toBeVisible();
-    await expect(image).toHaveAttribute('src', imagePath);
-    const alt = await image.getAttribute('alt');
-    expect(alt.length).toBeGreaterThan(projectName.length + 15);
-    await expect(frame.locator('source[type="image/avif"]')).toHaveAttribute('srcset', imagePath.replace('.png', '.avif'));
-    await expect(frame.locator('source[type="image/webp"]')).toHaveAttribute('srcset', imagePath.replace('.png', '.webp'));
-    await expect(frame.locator('.project-icon')).toHaveCount(0);
-
-    const layout = await image.evaluate((img) => {
-      const imageBox = img.getBoundingClientRect();
-      const frame = img.closest('.project-image');
-      const styles = getComputedStyle(img);
-
-      return {
-        imageWidth: Math.round(imageBox.width),
-        imageHeight: Math.round(imageBox.height),
-        frameWidth: frame.clientWidth,
-        frameHeight: frame.clientHeight,
-        objectFit: styles.objectFit
-      };
-    });
-
-    expect(layout.imageWidth).toBe(layout.frameWidth);
-    expect(layout.imageHeight).toBe(layout.frameHeight);
-    expect(layout.objectFit).toBe('cover');
-  }
+  const cards = page.locator('.project-card');
+  await expect(cards.locator('.project-stat-to')).toHaveText(['96.98%', '<5s', '11']);
+  await expect(cards.nth(0).locator('.project-content')).toContainText('9,571');
+  await expect(cards.nth(1).locator('.project-content')).toContainText('under 5 seconds');
+  await expect(cards.nth(2).locator('.project-content')).toContainText('11-model');
 });
 
 test('professional experience reflects updated role history', async ({ page }) => {
@@ -127,22 +124,31 @@ test('professional experience reflects updated role history', async ({ page }) =
   const experience = page.locator('#experience');
   const firstTimelineItem = experience.locator('.timeline-item').first();
 
-  await expect(firstTimelineItem.getByText('July 2026 - Present')).toBeVisible();
-  await expect(firstTimelineItem.getByRole('heading', { name: 'Founder' })).toBeVisible();
-  await expect(firstTimelineItem.getByRole('heading', { name: 'SideQuest India' })).toBeVisible();
-  await expect(firstTimelineItem.getByText(/500\+ users in its first 7 days/)).toBeVisible();
+  await expect(firstTimelineItem.getByText('December 2026 - Present')).toBeVisible();
+  await expect(firstTimelineItem.locator('time')).toHaveAttribute('datetime', '2026-12-07');
+  await expect(firstTimelineItem.getByRole('heading', { name: 'AI Solutions Engineer' })).toBeVisible();
+  await expect(firstTimelineItem.getByRole('heading', { name: 'Etnyre International, Ltd. | Naperville, IL' })).toBeVisible();
+  await expect(firstTimelineItem.locator('.current-badge')).toBeVisible();
+  await expect(experience.getByText(/SideQuest/)).toHaveCount(0);
 
-  const acs = experience.locator('.timeline-item').nth(1);
-  await expect(acs.getByText('May 2026 - Present')).toBeVisible();
+  const siva = experience.locator('.timeline-item').nth(1);
+  await expect(siva.getByRole('heading', { name: 'Independent Contractor - AI' })).toBeVisible();
+  await expect(siva.getByText('Siva Info LLC | New York, NY')).toBeVisible();
+  await expect(siva.getByText(/document change-detection tooling/)).toBeVisible();
+
+  const acs = experience.locator('.timeline-item').nth(2);
+  await expect(acs.getByText('May 2026 - December 2026')).toBeVisible();
+  await expect(acs.locator('time')).toHaveAttribute('datetime', '2026-12-04');
+  await expect(acs.locator('.current-badge')).toHaveCount(0);
   await expect(acs.getByRole('heading', { name: 'AI Workplace Engineer Intern' })).toBeVisible();
   await expect(acs.getByText('American Chemical Society | Washington, DC')).toBeVisible();
   await expect(acs.getByText(/245 of 350 monthly tickets/)).toBeVisible();
-  await expect(acs.getByText(/lifecycle-aware tracking/)).toBeVisible();
-  await expect(acs.getByText(/AI governance framework/)).toBeVisible();
+  await expect(acs.getByText(/onboarding and offboarding agent/)).toBeVisible();
+  await expect(acs.getByText(/when my internship ended/)).toBeVisible();
 
-  await expect(experience.getByRole('heading', { name: 'Independent Contractor - AI' })).toBeVisible();
-  await expect(experience.getByText('Siva Info LLC | New York, NY')).toBeVisible();
-  await expect(experience.getByText(/edition-aware PDF-diff tooling/)).toBeVisible();
+  await expect(experience.locator('.timeline-item:visible')).toHaveCount(3);
+  await expect(experience.locator('#role-lumina')).toBeHidden();
+  await expect(page.locator('#timelineExtra')).toBeHidden();
   await expect(experience.getByText(/32% to 99%/)).toBeVisible();
   await expect(experience.locator('.tech-tag', { hasText: 'Pipeline Automation' })).toBeVisible();
 
@@ -158,7 +164,10 @@ test('professional experience reflects updated role history', async ({ page }) =
   await expect(experience.getByText(/500\+ employees/)).toBeVisible();
 
   await expect(experience.getByText('EY | Gurugram, India')).toBeVisible();
-  await expect(experience.getByText(/Automated ETL workflows across more than five data sources/)).toBeVisible();
+  await expect(experience.getByText(/Automated ETL workflows across five data sources/)).toBeVisible();
+  await expect(experience.locator('#role-hcl')).toContainText('12+ behavioral and productivity KPIs');
+  await expect(acs).toContainText('Copilot Studio pilot');
+  await expect(siva).toContainText('Recorded runtimes');
 
   await expect(experience.getByText(/Learnovate/i)).toHaveCount(0);
   await expect(experience.getByText(/Education 4/i)).toHaveCount(0);
@@ -168,46 +177,47 @@ test('portfolio copy uses workplace engineer consistently', async ({ page }) => 
   await openPortfolio(page);
 
   const metaDescription = page.locator('meta[name="description"]');
-  await expect(metaDescription).toHaveAttribute('content', /AI Workplace Engineer/);
-  await expect(page.getByText('AI Workplace Engineer')).toBeVisible();
+  await expect(metaDescription).toHaveAttribute('content', /AI Solutions Engineer at Etnyre/);
+  await expect(page.getByText('AI Workplace Engineer Intern')).toBeVisible();
   await expect(page.locator('body')).not.toContainText('AI Workforce Engineer');
 });
 
 test('hero and about copy reflect current positioning', async ({ page }) => {
   await openPortfolio(page);
 
-  await expect(page.locator('.hero-description')).toContainText('Founder, SideQuest India');
-  const about = page.locator('#about');
-  await expect(about).toContainText('Founder of SideQuest India');
-  await expect(about).toContainText('discover plans, go out');
-  await expect(about).toContainText('ambiguous problems');
+  await expect(page.locator('.hero-title')).toHaveText(/Hi, I'm\s+Pranav Dhawan/);
+  await expect(page.locator('.hero-description')).toHaveText(/AI Solutions Engineer at Etnyre International\.\s*MS Data Science from George Washington University\./);
+  await expect(page.locator('.hero-description')).not.toContainText('SideQuest');
+  await expect(page.locator('.hero-buttons a')).toHaveText(['View My Work', 'Get In Touch', 'Resume']);
+  await expect(page.locator('.hero-buttons a').nth(2)).toHaveAttribute('href', 'Pranav_Dhawan_Resume.pdf');
+  await expect(page.locator('#about .about-text p')).toHaveText([
+    /AI Engineer focused on building reliable, production-grade AI systems/,
+    /Experienced in designing, developing, and deploying end-to-end AI solutions/,
+    /Always open to connecting.*Feel free to reach out\./,
+  ]);
+  await expect(page.locator('#writing h2')).toHaveText('BLOG');
+  await expect(page.locator('.skills-graph-wrapper + .skills-list summary')).toHaveText('Browse skills by category');
+  await expect(page.locator('body')).not.toContainText(/SideQuest|Stock Screen|AutoReel|Singularity/i);
+  const contact = page.locator('#contact');
+  await expect(contact.getByRole('link', { name: 'Email Me' })).toHaveAttribute('href', 'mailto:dhawanpranav02@gmail.com');
+  await expect(contact).not.toContainText('dhawanpranav02@gmail.com');
+  await expect(contact.getByRole('button', { name: 'Copy' })).toHaveCount(0);
 });
 
-test('stock screen copy avoids unverified paid-tier language', async ({ page }) => {
+test('project evidence distinguishes individual evaluation and team results', async ({ page }) => {
   await openPortfolio(page);
-
-  const card = page.locator('.project-card').filter({ hasText: 'Stock Screen' });
-  await expect(card).toContainText('forecasting workflows');
-  await expect(card).not.toContainText('paid tier');
-  await expect(card).not.toContainText('tested algorithmic models');
-});
-
-test('stock screen is marked archived with its reach and no live demo link', async ({ page }) => {
-  await openPortfolio(page);
-
-  const card = page.locator('.project-card').filter({ hasText: 'Stock Screen' });
-  await expect(card).toContainText('Archived');
-  await expect(card).toContainText('used by 100+ profiles');
-  await expect(card).toContainText('not enough paid users');
-  await expect(card.getByRole('link', { name: 'Live demo' })).toHaveCount(0);
-  await expect(card.getByRole('link', { name: 'Code' })).toHaveCount(1);
+  const projects = page.locator('#projects');
+  await expect(projects).toContainText('96.98%');
+  await expect(projects).toContainText('97.32%');
+  await expect(projects).not.toContainText(/98\.1%|54 entity|sub-100|published paper/i);
+  await expect(projects.locator('a[href*=".pdf"]')).toHaveCount(0);
 });
 
 test('education sections include academic project and paper highlights', async ({ page }) => {
   await openPortfolio(page);
   await expandTimeline(page);
 
-  await expect(page.getByText(/Completed a published research paper and technical report from the Multimodal Techniques/)).toBeVisible();
+  await expect(page.getByText(/Co-authored a team capstone/)).toBeVisible();
   await expect(page.getByText('GPA: 8.51/10.0')).toBeVisible();
   await expect(page.getByText(/U\.S\. government health, CBP\.gov, and WMATA datasets/)).toBeVisible();
   await expect(page.getByText(/comparative analysis paper on transformer models versus LSTM/)).toBeVisible();
@@ -284,19 +294,55 @@ test('mobile hamburger menu toggles expanded state', async ({ page }) => {
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(menu).not.toBeVisible();
+
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('link', { name: 'Home' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(menu.getByRole('link', { name: 'About' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(menu).toBeHidden();
 });
 
-for (const width of [320, 375, 390]) {
-  test(`hero fits the viewport at ${width}px without clipping`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 812 });
+for (const [width, height] of [[320, 812], [375, 812], [390, 812], [568, 320], [667, 300], [1025, 768]]) {
+  test(`hero and nav fit at ${width} × ${height}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height });
     await openPortfolio(page);
 
-    for (const selector of ['.hero-container', '.hero-content', '.hero-title', '.hero-image', '.avatar-wrapper']) {
-      const measured = await page.locator(selector).evaluate((el) => el.getBoundingClientRect().width);
-      expect(measured, `${selector} overflows the ${width}px viewport`).toBeLessThanOrEqual(width);
+    for (const selector of ['.hero-container', '.hero-content', '.hero-title', '.hero-image', '.avatar-wrapper', '#themeToggle']) {
+      const { left, right } = await page.locator(selector).evaluate((el) => el.getBoundingClientRect().toJSON());
+      expect(left, `${selector} clips at the left edge`).toBeGreaterThanOrEqual(0);
+      expect(right, `${selector} clips at the right edge`).toBeLessThanOrEqual(width);
     }
   });
 }
+
+test('the mobile drawer scrolls to its last item in landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 300 });
+  await openPortfolio(page);
+  await page.getByRole('button', { name: 'Toggle navigation menu' }).click();
+  const menu = page.locator('#navMenu');
+  await expect(menu).toBeVisible();
+  const bottom = await menu.evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(bottom).toBeLessThanOrEqual(300);
+  await menu.getByRole('link', { name: 'Blog' }).focus();
+  await expect(menu.getByRole('link', { name: 'Blog' })).toBeInViewport();
+});
+
+test('project links reflow inside their cards at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await openPortfolio(page);
+  const linksFit = await page.locator('.project-links .project-link').evaluateAll((links) =>
+    links.every((link) => {
+      const row = link.parentElement.getBoundingClientRect();
+      const box = link.getBoundingClientRect();
+      return box.left >= row.left && box.right <= row.right + 1;
+    })
+  );
+  expect(linksFit).toBe(true);
+});
 
 test('portfolio presents the verified career and education facts', async ({ page }) => {
   await openPortfolio(page);
@@ -308,9 +354,9 @@ test('portfolio presents the verified career and education facts', async ({ page
   await expandTimeline(page);
 
   await expect(experience.getByText('Lumina Datamatics | Chennai, India')).toBeVisible();
-  await expect(experience.getByText('August 2020 - May 2024')).toBeVisible();
+  await expect(experience.getByText('May 2020 - May 2024')).toBeVisible();
   await expect(experience.getByText('GPA: 8.51/10.0')).toBeVisible();
-  await expect(experience.getByText(/published research paper and technical report/i)).toBeVisible();
+  await expect(experience.getByText(/co-authored a team capstone/i)).toBeVisible();
 });
 
 test('timeline toggle keeps the same label after a full open-close cycle', async ({ page }) => {
@@ -332,8 +378,9 @@ test('page has a skip link and hides eye pupils after an avatar load failure', a
   await page.locator('#avatarImg').dispatchEvent('error');
   await expect(page.locator('.eye-pupil')).toHaveCount(2);
   for (const pupil of await page.locator('.eye-pupil').all()) {
-    await expect(pupil).toHaveCSS('display', 'none');
+    await expect(pupil).toBeHidden();
   }
+  await expect(page.locator('.avatar-static')).toHaveCSS('opacity', '1');
 });
 
 test('the skip link moves keyboard focus into main', async ({ page }) => {
@@ -351,6 +398,32 @@ test('nav clicks record the section in the URL so Back returns', async ({ page }
   await expect(page).toHaveURL(/#projects$/);
   await page.goBack();
   await expect(page).not.toHaveURL(/#projects$/);
+});
+
+test('active navigation follows the section under the fixed navbar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPortfolio(page);
+  await expandTimeline(page);
+
+  await page.locator('#projects').evaluate((section) => {
+    window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - 240);
+  });
+  await expect(page.locator('.nav-link[href="#experience"]')).toHaveAttribute('aria-current', 'location');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator('.nav-link[href="#contact"]')).toHaveAttribute('aria-current', 'location');
+});
+
+test('back to top returns keyboard focus to the hero', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPortfolio(page);
+  await page.evaluate(() => window.scrollTo(0, 800));
+  const backToTop = page.getByRole('button', { name: 'Back to top' });
+  await expect(backToTop).toBeVisible();
+  await backToTop.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#home')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test('mobile hero keeps the page gutter', async ({ page }) => {
@@ -374,17 +447,17 @@ test('yellow-filled states use dark text in dark mode', async ({ page }) => {
   await expect(summary.locator('.client-work-count')).toHaveCSS('color', 'rgb(26, 26, 26)');
 });
 
-test('reduced motion stops the avatar eye orbit', async ({ page }) => {
+test('reduced motion suppresses cursor-following effects', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await openPortfolio(page);
 
-  const first = await page.locator('#eyeLeft').evaluate((el) => el.style.transform);
-  await expect.poll(
-    () => page.locator('#eyeLeft').evaluate((el) => el.style.transform),
-    { intervals: [100, 250, 500], timeout: 1500 }
-  ).toBe(first);
-  await expect(page.locator('.avatar-wrapper')).not.toHaveClass(/is-auto-orbit/);
+  await page.mouse.move(150, 120);
+  const transforms = await page.locator('.hero-title, .eye-pupil').evaluateAll(async (elements) => {
+    await new Promise(requestAnimationFrame);
+    return elements.map((element) => element.style.transform);
+  });
+  expect(transforms).toEqual(['', '', '']);
 });
 
 test('every nav target exists and each section is reachable from the nav', async ({ page }) => {
@@ -414,8 +487,8 @@ test('portfolio presents client work collapsed inside featured projects and link
   await disclosure.locator('summary').click();
   await expect(disclosure).toHaveAttribute('open', '');
   await expect(projects.getByText('Client work', { exact: false }).first()).toBeVisible();
-  await expect(page.locator('.client-card', { hasText: 'Aevantis Aerospace' }).getByRole('link', { name: 'Visit site' })).toHaveAttribute('href', 'https://aevantisaerospace.com/');
-  await expect(page.locator('.client-card', { hasText: 'Admiles Media' }).getByRole('link', { name: 'Visit site' })).toHaveAttribute('href', 'https://admiles.in/');
+  await expect(projects.getByRole('link', { name: 'Visit Aevantis Aerospace' })).toHaveAttribute('href', 'https://aevantisaerospace.com/');
+  await expect(projects.getByRole('link', { name: 'Visit Admiles Media' })).toHaveAttribute('href', 'https://admiles.in/');
   await expect(page.locator('.client-card', { hasText: 'Aevantis Aerospace' })).toContainText('AEROSPACE');
   await expect(page.getByRole('link', { name: 'Privacy', exact: true })).toHaveAttribute('href', 'privacy.html');
 });
@@ -433,13 +506,15 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('reduced motion prevents injected hero decorations', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('decorative animations do not loop indefinitely', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await openPortfolio(page);
 
-  await expect(page.locator('.particles-container')).toHaveCount(0);
-  await expect(page.locator('.hero-rockets')).toHaveCount(0);
+  const looping = await page.evaluate(() =>
+    document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations === Infinity).length
+  );
+  expect(looping).toBe(0);
 });
 
 test('skills graph nodes are keyboard accessible', async ({ page }) => {
@@ -464,8 +539,12 @@ test('self-hosts fonts without requesting Google Fonts', async ({ page }) => {
   await expect(page.locator('link[href*="fonts.googleapis.com"], link[href*="fonts.gstatic.com"]')).toHaveCount(0);
   const css = await (await page.request.get(`${pageUrl}styles.css`)).text();
   expect(css).toContain('@font-face');
-  expect(css).toMatch(/fonts\/dm-sans-variable\.woff2/);
-  expect(css).toMatch(/fonts\/space-grotesk-variable\.woff2/);
+  for (const name of ['dm-sans', 'space-grotesk']) {
+    const href = await page.locator(`link[as="font"][href*="${name}"]`).getAttribute('href');
+    expect(href).toMatch(/-variable\.[a-f0-9]{12}\.woff2$/);
+    expect(css).toContain(href);
+    expect((await page.request.get(new URL(href, pageUrl).href)).ok()).toBe(true);
+  }
 });
 
 test('coalesces hero title pointer writes into an animation frame', async ({ page }) => {
@@ -495,6 +574,11 @@ test('page has no axe accessibility violations', async ({ page }) => {
 test('page has no axe accessibility violations in dark mode', async ({ page }) => {
   await openPortfolio(page);
   await page.locator('#themeToggle').click();
+  const paletteTransitions = await page.locator('.hero-content .btn-secondary').evaluateAll((buttons) =>
+    buttons.flatMap((button) => button.getAnimations())
+      .filter((animation) => ['color', 'background-color'].includes(animation.transitionProperty)).length
+  );
+  expect(paletteTransitions).toBe(0);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await settleReveals(page);
 
@@ -535,6 +619,8 @@ test('structured data describes the site owner as a Person', async ({ page }) =>
   const data = JSON.parse(json);
   expect(data['@type']).toBe('Person');
   expect(data.name).toBe('Pranav Dhawan');
+  expect(data.image).toBe('https://pranavdhawan.com/images/portrait.png');
+  expect(fs.existsSync(path.join(rootDir, 'images', 'portrait.png'))).toBe(true);
   expect(data.sameAs).toContain('https://github.com/pranavdhawann');
 });
 
@@ -594,20 +680,138 @@ test('avatar pupils keep the eye image aspect ratio', async ({ page }) => {
   }
 });
 
-test('the copy button returns to its resting label after repeated clicks', async ({ page, context, browserName }) => {
-  test.skip(browserName !== 'chromium', 'clipboard permission grant is chromium-only');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+for (const pagePath of ['', 'privacy.html', '404.html', 'blog/', 'blog/pii-detection.html', 'blog/multimodal-finding.html', 'blog/rag-hallucinations.html']) {
+  test(`/${pagePath} loads with no console errors, page errors, or CSP violations`, async ({ page }) => {
+    const problems = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    await page.route('**/gc.zgo.at/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (event) => {
+        window.__cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`);
+      });
+    });
+
+    await page.goto(`${pageUrl}${pagePath}`);
+    await page.waitForLoadState('load');
+
+    expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+}
+
+test('eye pupils stay hidden until the script has positioned them', async ({ page }) => {
   await openPortfolio(page);
+  await expect(page.locator('#avatarWrapper')).toHaveClass(/eyes-ready/);
+  await expect(page.locator('#eyeLeft')).toBeVisible();
+});
 
-  const copy = page.locator('.contact-copy');
-  await copy.scrollIntoViewIfNeeded();
+test('the mobile launcher leaves all hero actions clear', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [320, 360, 375, 390, 480]) {
+    await page.setViewportSize({ width, height: 844 });
+    await openPortfolio(page);
+    const launcher = await page.locator('#chatForm').boundingBox();
+    for (const action of await page.locator('.hero-buttons a').all()) {
+      const box = await action.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(12);
+      expect(box.x + box.width + 8).toBeLessThanOrEqual(launcher.x);
+    }
+  }
+});
 
-  await copy.click();
-  await expect(copy).toHaveText('Copied');
-  await page.waitForTimeout(900);
-  await copy.click();
-  await expect(copy).toHaveText('Copied');
+test('a copied citation opens earlier roles and client details', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(pageUrl + '#role-lumina');
+  await expect(page.locator('#timelineToggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#role-lumina')).toBeInViewport();
+  await page.goto(pageUrl + '#client-work');
+  await expect(page.locator('#client-work')).toHaveAttribute('open', '');
+  await page.goBack();
+  await expect(page.locator('#role-lumina')).toBeInViewport();
+});
 
-  await page.waitForTimeout(2000);
-  await expect(copy).toHaveText('Copy');
+test('phone contact links stay clear of the floating controls at the footer', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(pageUrl + '#contact');
+  await expect.poll(() => page.evaluate(() => {
+    const chat = document.getElementById('chatForm').getBoundingClientRect();
+    return chat.top - document.querySelector('.social-links').getBoundingClientRect().bottom;
+  })).toBeGreaterThanOrEqual(8);
+});
+
+test('tablet skill labels remain legible without overlapping nodes', async ({ page }) => {
+  await page.setViewportSize({ width: 769, height: 850 });
+  await openPortfolio(page);
+  await page.locator('#skills').scrollIntoViewIfNeeded();
+  const graph = page.locator('#skillsGraph');
+  await expect(graph.locator('circle')).toHaveCount(20);
+  const collisions = await graph.evaluate(svg => {
+    const nodes = [...svg.querySelectorAll('circle')].map(circle => circle.getBoundingClientRect());
+    return nodes.some((a, i) => nodes.slice(i + 1).some(b =>
+      Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2)
+        < (a.width + b.width) / 2 - 1));
+  });
+  expect(collisions).toBe(false);
+  expect((await graph.locator('text').first().boundingBox()).height).toBeGreaterThanOrEqual(12);
+});
+
+test('without scripts the portrait, navigation, skills and full timeline remain usable', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  try {
+    await openPortfolio(page);
+    await expect(page.locator('#navMenu')).toBeVisible();
+    await expect(page.locator('#chatForm')).toBeHidden();
+    await expect(page.locator('.avatar-static')).toBeVisible();
+    const portraitWidth = await page.locator('.avatar-static').evaluate((image) => image.naturalWidth);
+    expect(portraitWidth).toBe(487);
+    await expect(page.locator('#role-hcl')).toBeVisible();
+    await page.locator('.skills-list summary').click();
+    await expect(page.locator('.skills-list dl')).toContainText('Copilot Studio');
+    await expect(page.locator('#skillsGraph')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  } finally {
+    await page.close();
+  }
+});
+
+test('"Redact this page" covers tagged names and places, then restores them', async ({ page }) => {
+  await openPortfolio(page);
+  const toggle = page.locator('#redactToggle');
+  const name = page.locator('.hero-title .pii');
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveText('Restore this page');
+  await expect(page.locator('html')).toHaveClass(/redacted/);
+  await expect(name).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+  expect(await name.evaluate((el) => el.getAttribute('data-entity'))).toBe('PERSON');
+  expect(['"PERSON"', 'attr(data-entity)']).toContain(
+    await name.evaluate((el) => getComputedStyle(el, '::after').content)
+  );
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('html')).not.toHaveClass(/redacted/);
+});
+
+test('chat citations open the collapsed timeline when they point inside it', async ({ page }) => {
+  await page.route('**/.netlify/functions/ask', (route) =>
+    route.fulfill({ json: { answer: 'I interned at EY.', sources: [{ id: 'role-ey', label: 'EY internship' }] } })
+  );
+  await openPortfolio(page);
+  await page.locator('#chatInput').focus();
+  await page.locator('#chatInput').fill('Where did you intern?');
+  await page.keyboard.press('Enter');
+
+  await expect(page.locator('#timelineExtra')).toBeHidden();
+  await page.locator('.chat-source', { hasText: 'EY internship' }).click();
+  await expect(page.locator('#timelineExtra')).toBeVisible();
+  await expect(page.locator('#role-ey')).toHaveClass(/is-cited/);
+  await expect(page.locator('#role-ey')).toBeInViewport();
 });

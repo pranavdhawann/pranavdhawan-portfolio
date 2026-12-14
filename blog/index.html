@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Blog — Pranav Dhawan</title>
-    <meta name="description" content="Short notes from Pranav Dhawan on lessons from his AI and ML projects: RAG, PII detection, local-first AI, multimodal forecasting, and the tradeoffs behind them.">
+    <meta name="description" content="Short notes from Pranav Dhawan on lessons from his AI and ML projects: RAG, PII detection, multimodal forecasting, and the tradeoffs behind them.">
     <meta name="author" content="Pranav Dhawan">
     <meta name="theme-color" content="#FFD600" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#15151E" media="(prefers-color-scheme: dark)">
@@ -17,13 +17,13 @@
     <meta property="og:image" content="https://pranavdhawan.com/images/og-card.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Pranav Dhawan, AI Engineer. Notes on RAG, PII detection, local-first AI, and multimodal forecasting.">
+    <meta property="og:image:alt" content="Pranav Dhawan, AI Solutions Engineer at Etnyre International. Enterprise automation, document intelligence and machine learning.">
     <meta property="og:site_name" content="Pranav Dhawan">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Blog — Pranav Dhawan">
     <meta name="twitter:description" content="Notes from Pranav Dhawan on AI and ML engineering projects and the tradeoffs behind them.">
     <meta name="twitter:image" content="https://pranavdhawan.com/images/og-card.png">
-    <meta name="twitter:image:alt" content="Pranav Dhawan, AI Engineer. Notes on RAG, PII detection, local-first AI, and multimodal forecasting.">
+    <meta name="twitter:image:alt" content="Pranav Dhawan, AI Solutions Engineer at Etnyre International. Enterprise automation, document intelligence and machine learning.">
     <link rel="alternate" type="application/rss+xml" title="Pranav Dhawan — Blog" href="feed.xml">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -40,21 +40,14 @@
         "blogPost": [
             {
                 "@type": "BlogPosting",
-                "headline": "Why my AI assistant's memory stays on my machine",
-                "url": "https://pranavdhawan.com/blog/local-first-memory.html",
-                "datePublished": "2026-11-17",
-                "author": { "@id": "https://pranavdhawan.com/#person" }
-            },
-            {
-                "@type": "BlogPosting",
-                "headline": "Recall first: picking a PII model that runs on-device",
+                "headline": "What recall tells us about PII detection",
                 "url": "https://pranavdhawan.com/blog/pii-detection.html",
                 "datePublished": "2026-10-27",
                 "author": { "@id": "https://pranavdhawan.com/#person" }
             },
             {
                 "@type": "BlogPosting",
-                "headline": "When the simple model wins",
+                "headline": "Why the best forecasting model depended on the metric",
                 "url": "https://pranavdhawan.com/blog/multimodal-finding.html",
                 "datePublished": "2026-07-07",
                 "author": { "@id": "https://pranavdhawan.com/#person" }
@@ -138,27 +131,19 @@
                 <p class="writing-intro">Short lessons from my projects: the kind of tradeoffs that do not make it into a resume bullet. <a href="feed.xml">Subscribe via RSS</a>.</p>
                 <ul class="writing-list">
                     <li class="writing-row">
-                        <span class="writing-date"><time datetime="2026-11-17">Nov 17, 2026</time></span>
-                        <div class="writing-row-main">
-                            <a class="writing-row-title" href="local-first-memory.html" data-analytics="blog:local-first-memory">Why my AI assistant's memory stays on my machine</a>
-                            <span class="writing-tag">AI Assistants &middot; Local-First</span>
-                            <p>Assistants hide the context they pick and scatter your history. Singularity keeps memory local, cited to the exact source, behind a redaction gate.</p>
-                        </div>
-                    </li>
-                    <li class="writing-row">
                         <span class="writing-date"><time datetime="2026-10-27">Oct 27, 2026</time></span>
                         <div class="writing-row-main">
-                            <a class="writing-row-title" href="pii-detection.html" data-analytics="blog:pii-detection">Recall first: picking a PII model that runs on-device</a>
+                            <a class="writing-row-title" href="pii-detection.html" data-analytics="blog:pii-detection">What recall tells us about PII detection</a>
                             <span class="writing-tag">NLP &middot; Privacy</span>
-                            <p>Four transformers, 54 entity types, one held-out set. Why recall decided it, and how DeBERTa ended up running locally in under 100ms.</p>
+                            <p>How a model can find 97.32% of labeled personal information and still miss a critical detail in a document.</p>
                         </div>
                     </li>
                     <li class="writing-row">
                         <span class="writing-date"><time datetime="2026-07-07">Jul 7, 2026</time></span>
                         <div class="writing-row-main">
-                            <a class="writing-row-title" href="multimodal-finding.html" data-analytics="blog:multimodal-finding">When the simple model wins</a>
+                            <a class="writing-row-title" href="multimodal-finding.html" data-analytics="blog:multimodal-finding">Why the best forecasting model depended on the metric</a>
                             <span class="writing-tag">Time Series &middot; Multimodal ML</span>
-                            <p>My thesis benchmarked 10+ models for stock forecasting. The surprise: a standalone LSTM stayed competitive with fused multimodal models.</p>
+                            <p>Our price-only LSTM led on mean absolute error. A model that also read financial news led on root mean squared error.</p>
                         </div>
                     </li>
                     <li class="writing-row">
@@ -166,7 +151,7 @@
                         <div class="writing-row-main">
                             <a class="writing-row-title" href="rag-hallucinations.html" data-analytics="blog:rag-hallucinations">Why I split my legal RAG into two models</a>
                             <span class="writing-tag">Retrieval-Augmented Generation</span>
-                            <p>About 3 in 10 generated outputs invented realistic-looking filing dates. Routing factual fields to extractive QA fixed it.</p>
+                            <p>Why I routed summaries and filing dates to different models, and how extraction can still select the wrong date.</p>
                         </div>
                     </li>
                 </ul>

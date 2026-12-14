@@ -32,7 +32,7 @@ test('blog lists the hand-published posts, each linking to a page that loads', a
   await expect(page.getByRole('heading', { level: 1, name: 'BLOG' })).toBeVisible();
 
   const entries = page.locator('.writing-list .writing-row-title');
-  expect(await entries.count()).toBeGreaterThanOrEqual(4);
+  expect(await entries.count()).toBeGreaterThanOrEqual(3);
   for (const href of await entries.evaluateAll((links) => links.map((a) => a.href))) {
     const response = await request.get(href);
     expect(response.ok(), href).toBe(true);
@@ -59,6 +59,22 @@ test('a CTA click fires exactly one analytics event', async ({ page }) => {
 
   await page.locator('a.writing-row-title[data-analytics="blog:rag-hallucinations"]').click();
   expect(await page.evaluate(() => window.__hits)).toEqual(['blog:rag-hallucinations']);
+});
+
+test('the first click after analytics loads flushes earlier queued events', async ({ page }) => {
+  await page.route('**/gc.zgo.at/count.js', (route) => route.fulfill({ body: '' }));
+  await openBlog(page);
+  const paths = await page.evaluate(() => {
+    const hits = [];
+    delete window.goatcounter;
+    const links = Array.from(document.querySelectorAll('.writing-row-title')).slice(0, 2);
+    links.forEach((link) => link.addEventListener('click', (event) => event.preventDefault()));
+    links[0].click();
+    window.goatcounter = { count: ({ path }) => hits.push(path) };
+    links[1].click();
+    return { hits, expected: links.map((link) => link.dataset.analytics) };
+  });
+  expect(paths.hits).toEqual(paths.expected);
 });
 
 test('blog page has no axe accessibility violations', async ({ page }) => {

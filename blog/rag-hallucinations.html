@@ -5,27 +5,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Why I split my legal RAG into two models — Pranav Dhawan</title>
-    <meta name="description" content="A short war story: how ~3 in 10 generated outputs hallucinated dates that looked real, and why routing factual fields to extractive QA fixed it.">
+    <meta name="description" content="Why I used extractive QA to ground filing dates and other factual fields in retrieved passages from legal documents.">
     <meta name="author" content="Pranav Dhawan">
     <meta name="theme-color" content="#FFD600" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#15151E" media="(prefers-color-scheme: dark)">
     <link rel="canonical" href="https://pranavdhawan.com/blog/rag-hallucinations.html">
     <meta property="og:type" content="article">
     <meta property="og:title" content="Why I split my legal RAG into two models — Pranav Dhawan">
-    <meta property="og:description" content="How extractive QA fixed hallucinated dates in a legal RAG system.">
+    <meta property="og:description" content="Why I used extractive QA to ground filing dates and other factual fields in retrieved passages from legal documents.">
     <meta property="og:url" content="https://pranavdhawan.com/blog/rag-hallucinations.html">
     <meta property="og:image" content="https://pranavdhawan.com/images/og-card.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Pranav Dhawan — AI Engineer. Why extractive QA replaced generative summarization for factual fields.">
+    <meta property="og:image:alt" content="Pranav Dhawan, AI Solutions Engineer at Etnyre International. Enterprise automation, document intelligence and machine learning.">
     <meta property="og:site_name" content="Pranav Dhawan">
     <meta property="article:published_time" content="2026-06-30">
+    <meta property="article:modified_time" content="2026-12-12">
     <meta property="article:author" content="Pranav Dhawan">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Why I split my legal RAG into two models — Pranav Dhawan">
-    <meta name="twitter:description" content="How extractive QA fixed hallucinated dates in a legal RAG system.">
+    <meta name="twitter:description" content="Why I used extractive QA to ground filing dates and other factual fields in retrieved passages from legal documents.">
     <meta name="twitter:image" content="https://pranavdhawan.com/images/og-card.png">
-    <meta name="twitter:image:alt" content="Pranav Dhawan — AI Engineer. Why extractive QA replaced generative summarization for factual fields.">
+    <meta name="twitter:image:alt" content="Pranav Dhawan, AI Solutions Engineer at Etnyre International. Enterprise automation, document intelligence and machine learning.">
     <link rel="alternate" type="application/rss+xml" title="Pranav Dhawan — Blog" href="feed.xml">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -34,9 +35,9 @@
         "@context": "https://schema.org",
         "@type": "BlogPosting",
         "headline": "Why I split my legal RAG into two models",
-        "description": "How extractive QA fixed hallucinated dates in a legal RAG system.",
+        "description": "Why I used extractive QA to ground filing dates and other factual fields in retrieved passages from legal documents.",
         "datePublished": "2026-06-30",
-        "dateModified": "2026-06-30",
+        "dateModified": "2026-12-12",
         "inLanguage": "en",
         "articleSection": "Retrieval-Augmented Generation",
         "keywords": ["RAG", "extractive QA", "hallucination", "BERT", "BART", "FAISS"],
@@ -107,7 +108,7 @@
                     <a href="../#contact" class="nav-link">CONTACT</a>
                 </li>
                 <li class="nav-item">
-                    <a href="./" class="nav-link active">BLOG</a>
+                    <a href="./" class="nav-link active" aria-current="page">BLOG</a>
                 </li>
             </ul>
             <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
@@ -123,44 +124,35 @@
     <main class="main-content article" id="main-content" tabindex="-1">
         <article class="container article-body">
             <p class="article-back"><a href="./">&larr; Back to blog</a></p>
-            <p class="article-meta"><time datetime="2026-06-30">Jun 30, 2026</time> &middot; Retrieval-Augmented Generation &middot; 4 min read</p>
+            <p class="article-meta"><time datetime="2026-06-30">Jun 30, 2026</time> &middot; Retrieval-Augmented Generation &middot; 2 min read</p>
             <h1>Why I split my legal RAG into two models</h1>
 
-            <p>While building a Retrieval-Augmented Generation system for legal document search, I
-                hit a failure mode that has stuck with me ever since. The pipeline retrieved the
-                right court documents and then summarized them — and roughly 3 in 10 outputs
-                contained dates that looked completely realistic but did not appear anywhere in the
-                source document. Filing dates, in particular, were being invented.</p>
+            <p>While building a legal document search system at Lumina Datamatics, I noticed that even when
+                the system retrieved the right court document, the generated summary could include a filing date
+                that appeared nowhere in the source.</p>
 
-            <h2>Why it happened</h2>
-            <p>I had used BART for everything. BART is a generative, abstractive model: it predicts
-                the most plausible next token. That is exactly what you want for a case summary, and
-                exactly what you do not want for a filing date. A plausible-looking date is still
-                wrong, and in a legal context "plausible but wrong" is worse than "I don't know."</p>
+            <h2>Where the date came from</h2>
+            <p>I had used BART for both summaries and short factual answers. Generating a summary lets the
+                model condense a long passage into a few sentences. Asked for a date, that same model could
+                generate a plausible answer without copying it from the document.</p>
 
-            <h2>The fix: route by query type</h2>
-            <p>I stopped treating every question the same way. After retrieval (Sentence
-                Transformers embeddings into a FAISS index, top-5 chunks by cosine similarity), I
-                routed by what the question was asking for:</p>
+            <h2>Routing questions after retrieval</h2>
+            <p>I used Sentence Transformers to embed document passages and FAISS to retrieve the five
+                closest matches by cosine similarity. Then I routed each question according to what the reader needed.</p>
             <ul>
-                <li><strong>Case summaries</strong> &rarr; BART, for fluent abstractive generation.</li>
-                <li><strong>Specific fields</strong> (plaintiff names, filing dates) &rarr; a BERT
-                    extractive QA model that can only return spans that actually exist in the
-                    document. It physically cannot hallucinate a date, because it is selecting text,
-                    not generating it.</li>
+                <li><strong>Case summaries</strong> went to BART to condense the retrieved passages.</li>
+                <li><strong>Specific fields</strong> such as names and filing dates went to a BERT question-answering
+                    model that selects text directly from a passage.</li>
             </ul>
-            <p>That single change — extractive models for factual fields — essentially eliminated
-                the invented-date problem, and dropped query time for counsel teams from minutes to
-                under five seconds.</p>
+            <p>The deployed system reduced retrieval time from minutes to under five seconds.</p>
 
-            <h2>The lesson</h2>
-            <p>Picking the right <em>type</em> of model matters as much as any hyperparameter.
-                Generation and extraction are different tools; the trick was recognizing that one
-                question type needed each. The system ended up "hybrid" twice over: retrieval plus
-                generation, and extractive plus abstractive.</p>
+            <h2>What extraction still gets wrong</h2>
+            <p>A court document might list both a filing date and a hearing date. An extractive model can
+                choose the wrong one even when both dates appear in the source. That’s why I’d show the
+                surrounding passage alongside the selected date so a reader can check what it refers to.</p>
 
             <aside class="article-author" aria-label="About the author">
-                <p><strong>Pranav Dhawan</strong> is an AI engineer and the founder of SideQuest India. He builds production AI systems: workplace automation, document intelligence, and RAG.</p>
+                <p><strong>Pranav Dhawan</strong> is an AI Solutions Engineer at Etnyre International. His work spans enterprise automation, document intelligence and information retrieval.</p>
                 <p class="article-author-links">
                     <a href="../#projects" data-analytics="post-cta:projects">See my projects</a>
                     <a href="../#contact" data-analytics="post-cta:contact">Get in touch</a>
@@ -169,7 +161,7 @@
 
             <nav class="article-nav" aria-label="More posts">
                 <a href="./">&larr; Back to blog</a>
-                <a href="multimodal-finding.html">Next: When the simple model wins &rarr;</a>
+                <a href="multimodal-finding.html">Next: Why the best forecasting model depended on the metric &rarr;</a>
             </nav>
         </article>
     </main>

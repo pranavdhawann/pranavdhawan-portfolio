@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
-    "test:html": "html-validate index.html privacy.html blog/*.html",
+    "test:html": "html-validate index.html 404.html privacy.html blog/*.html",
     "test:function": "node --test tests/ask-function.node.mjs tests/csp-report.node.mjs tests/knowledge-sync.node.mjs tests/ci-workflow.node.mjs tests/type-scale.node.mjs tests/blog-posts.node.mjs",
     "build": "node scripts/build-site.mjs",
     "dev": "node scripts/build-site.mjs && node scripts/serve.mjs",
     "check:headers": "node tests/check-netlify-headers.mjs",
+    "check:release-files": "git ls-files --error-unmatch -- 404.html netlify/functions/lib/sources.mjs",
     "check": "npm run build && npm run test:html && npm run check:headers && npm run test:function && npm test"
   },
   "engines": {
