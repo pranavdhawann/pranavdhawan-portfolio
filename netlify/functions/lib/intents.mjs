@@ -76,7 +76,7 @@ export const classifyIntent = (question) => {
   if (/\b(?:siva|xml|tagging pipeline|classification accuracy|tagging completeness|document change|editorial changes|3,?000|32%|99%)\b/i.test(value)) {
     return INTENTS.SIVA;
   }
-  if (/\b(?:american chemical society|\bacs\b|copilot studio|microsoft 365 copilot|m365 copilot|ivanti|service desk|245|350|governance proposal)\b/i.test(value)) {
+  if (/\b(?:american chemical society|\bacs\b|copilot studio|microsoft 365 copilot|m365 copilot|ivanti|service desk|245|350|governance (?:proposal|framework))\b/i.test(value)) {
     return INTENTS.ACS;
   }
   if (/\b(?:lumina|yolov8|sagemaker|10,?000 documents|extraction accuracy|layoutparser|inference latency)\b/i.test(value)) {

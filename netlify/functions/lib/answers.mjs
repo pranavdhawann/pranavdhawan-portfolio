@@ -14,7 +14,7 @@ export const ANSWERS = Object.freeze({
     sourceIds: ['role-siva'],
   },
   [INTENTS.ACS]: {
-    answer: "At the American Chemical Society, I built a Copilot, Ivanti, and SharePoint service-desk workflow that autonomously resolved about 245 of 350 monthly tickets. I personally designed and implemented a Copilot Studio pilot and Microsoft 365 Copilot workflow prototypes. My AI governance proposal was under formal consideration when my internship ended.",
+    answer: "At the American Chemical Society, I built a Copilot, Ivanti, and SharePoint service-desk workflow that autonomously resolved about 245 of 350 monthly tickets. I personally designed and implemented a Copilot Studio pilot and Microsoft 365 Copilot workflow prototypes. My AI governance framework was under formal consideration when my internship ended.",
     sourceIds: ['role-acs'],
   },
   [INTENTS.LUMINA]: {
