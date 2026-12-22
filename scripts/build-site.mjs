@@ -21,6 +21,7 @@ const assets = [
   'sitemap.xml',
   'privacy.html',
   'favicon.svg',
+  'favicon.ico',
   'llms.txt',
   'images/photo.png',
   'images/eye.png',
